@@ -11,6 +11,10 @@ const BP_THEME = {
   btnOutline: "border border-[#C7C3FF] text-[#4338CA] bg-white hover:bg-[#F3F2FF]",
   link: "text-[#4338CA] hover:text-[#3730A3]",
   focus: "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5B4FF7] focus-visible:ring-offset-2",
+  // form inputs (sliders / chips) — inline colours
+  accent: "#4F46E5",
+  accentSoft: "#EEF2FF",
+  accentRgb: "79,70,229",
 };
 
 export default BP_THEME;
