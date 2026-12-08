@@ -4,8 +4,9 @@
 
 import { useState, useEffect, useRef } from "react";
 import { useParams, useNavigate, useSearchParams } from "react-router-dom";
-import { Play, Check, Plus, Bell, Calendar, ChevronUp, Stethoscope, Lock, Gift, Video, Clock, X } from "lucide-react";
+import { Play, Check, Plus, Bell, Calendar, ChevronUp, Stethoscope, Lock, Gift, Video, Clock, X, History as HistoryIcon } from "lucide-react";
 import HabitTrackerForm from "./components/HabitTrackerForm";
+import { ProgressReportBody } from "./ProgressReport";
 import toast from "react-hot-toast";
 
 import CustomerNavbar from "../../../components/customer/layout/CustomerNavbar";
@@ -220,6 +221,40 @@ export default function ProgramDashboard() {
   const [searchParams, setSearchParams] = useSearchParams();
 
   // called after habits saved → collapse + scroll user to top
+  // 📊 inline Past Logs (Progress Report) — opens under the header like Add Progress
+  const [showReport, setShowReport] = useState(false);
+  const [reportKey, setReportKey] = useState(0); // +1 on every open → fresh data; 0 = never opened
+  const reportRef = useRef(null);
+  const panelTimer = useRef(null);
+  useEffect(() => () => clearTimeout(panelTimer.current), []);
+
+  // Add Progress / Past Logs: only one open at a time. Opening one first
+  // closes the other smoothly (300ms), then expands the new one.
+  const togglePanel = (which) => {
+    clearTimeout(panelTimer.current);
+    const isAdd = which === "add";
+    if (isAdd ? showProgress : showReport) {
+      (isAdd ? setShowProgress : setShowReport)(false);
+      return;
+    }
+    const open = () => {
+      if (isAdd) setShowProgress(true);
+      else {
+        setReportKey((k) => k + 1);
+        setShowReport(true);
+      }
+      panelTimer.current = setTimeout(() => {
+        (isAdd ? progressRef : reportRef).current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }, 320);
+    };
+    if (isAdd ? showReport : showProgress) {
+      (isAdd ? setShowReport : setShowProgress)(false);
+      panelTimer.current = setTimeout(open, 320);
+    } else {
+      open();
+    }
+  };
+
   const handleProgressSaved = () => {
     setShowProgress(false);
     topRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -228,6 +263,7 @@ export default function ProgramDashboard() {
   // auto-open the habit form + scroll to it when arriving with ?openProgress=1
   useEffect(() => {
     if (searchParams.get("openProgress") === "1") {
+      setShowReport(false);
       setShowProgress(true);
       // clear the param so refresh/back doesn't re-trigger
       searchParams.delete("openProgress");
@@ -656,7 +692,11 @@ setUpcomingAppointments(planAppts);
                 </div>
 
                 <button
-                  onClick={() => navigate(`/programs/${id}/progress-report`)}
+                  onClick={() =>
+                    showReport
+                      ? reportRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" })
+                      : togglePanel("report")
+                  }
                   className="mt-5 bg-[#F6F8FC] border border-[#E7EAF3] rounded-2xl px-4 py-3 inline-flex items-center gap-4 w-full sm:w-auto text-left hover:border-[#5B4FF7] transition-colors"
                 >
                   <div>
@@ -675,13 +715,22 @@ setUpcomingAppointments(planAppts);
                   />
                 </button>
 
-                <button
-                  onClick={() => setShowProgress((v) => !v)}
-                  className="mt-5 flex items-center gap-2 bg-[#5B4FF7] hover:bg-[#4338CA] text-white text-sm font-semibold px-6 py-2.5 rounded-full shadow-[0_8px_20px_rgba(91,79,247,0.22)] transition-all duration-200"
-                >
-                  {showProgress ? <ChevronUp size={15} /> : <Plus size={15} />}
-                  {showProgress ? "Hide Progress" : "Add Progress"}
-                </button>
+                <div className="mt-5 flex flex-wrap items-center gap-3">
+                  <button
+                    onClick={() => togglePanel("add")}
+                    className="flex items-center gap-2 bg-[#5B4FF7] hover:bg-[#4338CA] text-white text-sm font-semibold px-6 py-2.5 rounded-full shadow-[0_8px_20px_rgba(91,79,247,0.22)] transition-all duration-200"
+                  >
+                    {showProgress ? <ChevronUp size={15} /> : <Plus size={15} />}
+                    {showProgress ? "Hide Progress" : "Add Progress"}
+                  </button>
+                  <button
+                    onClick={() => togglePanel("report")}
+                    className="flex items-center gap-2 bg-white border-2 border-[#5B4FF7] text-[#5B4FF7] hover:bg-[#5B4FF7]/10 text-sm font-semibold px-6 py-2 rounded-full transition-all duration-200"
+                  >
+                    {showReport ? <ChevronUp size={15} /> : <HistoryIcon size={15} />}
+                    {showReport ? "Hide Past Logs" : "View Past Logs"}
+                  </button>
+                </div>
               </div>
 
               {/* Right — progress ring (desktop only; mobile renders it under the greeting) */}
@@ -694,6 +743,7 @@ setUpcomingAppointments(planAppts);
           {/* ══════════════════════════════════════════════════ */}
           {/* 📈 INLINE ADD-PROGRESS (animated expand)            */}
           {/* ══════════════════════════════════════════════════ */}
+          <div>
           <div
             ref={progressRef}
             className={`grid transition-all duration-300 ease-in-out ${
@@ -713,6 +763,35 @@ setUpcomingAppointments(planAppts);
                 />
               </div>
             </div>
+          </div>
+
+          {/* 📊 INLINE PAST LOGS — Progress Report (animated expand) */}
+          <div
+            ref={reportRef}
+            inert={!showReport}
+            className={`grid scroll-mt-24 transition-all duration-300 ease-in-out ${
+              showReport
+                ? "grid-rows-[1fr] opacity-100"
+                : "grid-rows-[0fr] opacity-0"
+            }`}
+          >
+            <div className="overflow-hidden">
+              {reportKey > 0 && (
+                <div className="pt-1 pb-1">
+                  <div className="flex items-center justify-between mb-3 px-1">
+                    <p className="text-sm font-bold text-gray-800">Your Progress Report</p>
+                    <button
+                      onClick={() => togglePanel("report")}
+                      className="text-xs font-semibold text-gray-500 hover:text-gray-800"
+                    >
+                      Close
+                    </button>
+                  </div>
+                  <ProgressReportBody id={id} refreshKey={reportKey} />
+                </div>
+              )}
+            </div>
+          </div>
           </div>
 
           {/* ══════════════════════════════════════════════════ */}
